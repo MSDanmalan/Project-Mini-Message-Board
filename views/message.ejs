@@ -4,6 +4,7 @@
                 <p><%=messages[i].text%></p>
                 <p><%=messages[i].user%></p>
                 <p><%=messages[i].added%></p>
+                <a href="/message/<%= encodeURIComponent(messages[i].id) %>">Open message</a>
             </li>
     <% } %>
   </ul>

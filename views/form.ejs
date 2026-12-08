@@ -2,16 +2,18 @@
     <h2>
         Authors Message Form!
     </h2>
+    <% if (error) { %>
+        <p role="alert"><%= error %></p>
+    <% } %>
     <div>
         <label for="messageUser">AUTHOR'S NAME</label>
-        <input type="text" id="messageUser" name="messageUser">
+        <input type="text" id="messageUser" name="messageUser" maxlength="100" value="<%= messageUser || '' %>" required>
     </div>
     <div>
         <label for="messageText">MESSAGE</label>
-        <input type="text" id="messageText" name="messageText">
+        <textarea id="messageText" name="messageText" maxlength="5000" required><%= messageText || '' %></textarea>
     </div>
     <div>
         <button class="submit" type="submit">Post Message</button>
     </div>
  </form>
- 

@@ -1,1 +1,17 @@
 node_modules
+.env
+.env.*
+!.env.example
+
+# Private local key material
+*.key
+*.key.pem
+*-key.pem
+*_key.pem
+*-private.pem
+*_private.pem
+*.p12
+*.pfx
+
+# Local PostgreSQL CA certificate; verify its provenance before sharing
+/ca.pem
