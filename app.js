@@ -5,6 +5,23 @@ const createNewRouter = require("./routes/newRouter");
 const createMessageRouter = require("./routes/messageRouter");
 
 const SHUTDOWN_DEADLINE_MS = 10000;
+const DEFAULT_PORT = 8080;
+
+function getPort(env = process.env) {
+  const configuredPort = env.PORT;
+  if (configuredPort === undefined) return DEFAULT_PORT;
+
+  if (typeof configuredPort !== "string" || !/^\d+$/.test(configuredPort)) {
+    throw new Error("PORT must be an integer between 1 and 65535.");
+  }
+
+  const port = Number(configuredPort);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error("PORT must be an integer between 1 and 65535.");
+  }
+
+  return port;
+}
 
 function createApp(messageStore) {
   const app = express();
@@ -42,7 +59,7 @@ function handleAppError(error, req, res, next) {
 function startHttpServer(app, port, closePool, options = {}) {
   const logger = options.logger || console;
   const setExitCode = options.setExitCode || ((code) => { process.exitCode = code; });
-  const server = app.listen(port);
+  const server = app.listen(port, "0.0.0.0");
   let handledError = false;
 
   server.once("listening", () => {
@@ -140,11 +157,12 @@ function registerShutdownSignals(shutdown, processObject = process) {
 }
 
 if (require.main === module) {
+  const port = getPort();
   const { createMessageStore } = require("./db/messages");
   const { pool, closePool } = require("./db/pool");
   const messageStore = createMessageStore(pool);
   const app = createApp(messageStore);
-  const server = startHttpServer(app, 8080, closePool);
+  const server = startHttpServer(app, port, closePool);
   const shutdown = createShutdownHandler(server, closePool);
   registerShutdownSignals(shutdown);
 }
@@ -152,6 +170,7 @@ if (require.main === module) {
 module.exports = {
   createApp,
   createShutdownHandler,
+  getPort,
   handleAppError,
   registerShutdownSignals,
   startHttpServer,

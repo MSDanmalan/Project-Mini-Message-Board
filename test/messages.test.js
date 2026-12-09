@@ -9,6 +9,7 @@ const { createMessageStore } = require("../db/messages");
 const { createPoolConfig } = require("../db/config");
 const {
   createShutdownHandler,
+  getPort,
   handleAppError,
   registerShutdownSignals,
   startHttpServer,
@@ -602,14 +603,32 @@ test("database config rejects invalid ports and timeout settings", async (t) => 
   }
 });
 
+test("HTTP port uses the local default or parses PORT as a number", () => {
+  assert.equal(getPort({}), 8080);
+
+  const port = getPort({ PORT: "3000" });
+  assert.equal(port, 3000);
+  assert.equal(typeof port, "number");
+});
+
+test("HTTP port rejects explicitly supplied invalid values", async (t) => {
+  for (const value of ["", "0", "65536", "invalid", "3000.5", "1e3", " 3000"]) {
+    await t.test(`PORT=${JSON.stringify(value)}`, () => {
+      assert.throws(() => getPort({ PORT: value }), /PORT must be an integer between 1 and 65535/);
+    });
+  }
+});
+
 test("HTTP server startup errors are handled without logging raw details", async () => {
   const fakeServer = new EventEmitter();
   const logs = [];
   let closedPool = 0;
   let exitCode;
+  let listenedPort;
+  let listenedHost;
   const server = startHttpServer(
-    { listen: () => fakeServer },
-    8080,
+    { listen(port, host) { listenedPort = port; listenedHost = host; return fakeServer; } },
+    getPort({ PORT: "8080" }),
     async () => { closedPool += 1; },
     {
       logger: { log() {}, error(message) { logs.push(message); } },
@@ -618,6 +637,9 @@ test("HTTP server startup errors are handled without logging raw details", async
   );
 
   assert.equal(server, fakeServer);
+  assert.equal(listenedPort, 8080);
+  assert.equal(typeof listenedPort, "number");
+  assert.equal(listenedHost, "0.0.0.0");
   fakeServer.emit("error", Object.assign(new Error("sensitive internal detail"), {
     code: "EADDRINUSE",
   }));
