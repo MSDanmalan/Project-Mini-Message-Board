@@ -1,19 +1,113 @@
-<form method="POST" action="/new">
-    <h2>
-        Authors Message Form!
-    </h2>
-    <% if (error) { %>
-        <p role="alert"><%= error %></p>
-    <% } %>
-    <div>
-        <label for="messageUser">AUTHOR'S NAME</label>
-        <input type="text" id="messageUser" name="messageUser" maxlength="100" value="<%= messageUser || '' %>" required>
+<%
+  const authorValue = typeof messageUser === "string" ? messageUser : "";
+  const messageValue = typeof messageText === "string" ? messageText : "";
+  const authorInvalid = Boolean(error) && (!authorValue || authorValue.length > 100);
+  const messageInvalid = Boolean(error) && (!messageValue || messageValue.length > 5000);
+%>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Share a thought with the Mini Message Board community.">
+    <meta name="color-scheme" content="light dark">
+    <title>Share a thought · Mini Message Board</title>
+    <%- include("partials/theme-init") %>
+    <link rel="stylesheet" href="/assets/css/home.css">
+    <link rel="stylesheet" href="/assets/css/create-message.css">
+    <script src="/assets/js/home-theme.js" defer></script>
+    <script src="/assets/js/message-counter.js" defer></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <%- include("partials/site-header", { activePage: "new" }) %>
+
+      <main class="create-page">
+        <section class="create-intro" aria-labelledby="create-title">
+          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>ADD TO THE CONVERSATION</p>
+          <h1 id="create-title">Share a thought.</h1>
+          <p>Leave a note, pass along an idea, or simply say hello. Your message becomes part of the board.</p>
+        </section>
+
+        <section class="create-card" aria-label="New message form">
+          <% if (error) { %>
+            <div class="validation-summary" role="alert">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7.5v5m0 3h.01" />
+              </svg>
+              <p><%= error %></p>
+            </div>
+          <% } %>
+
+          <form method="POST" action="/new">
+            <div class="form-field">
+              <div class="field-heading">
+                <label for="messageUser">Author name <span class="required-mark" aria-hidden="true">*</span></label>
+                <span class="field-limit">Up to 100 characters</span>
+              </div>
+              <input
+                class="form-control<%= authorInvalid ? ' is-invalid' : '' %>"
+                type="text"
+                id="messageUser"
+                name="messageUser"
+                maxlength="100"
+                value="<%= authorValue %>"
+                placeholder="e.g. Alex Morgan"
+                autocomplete="name"
+                aria-required="true"
+                aria-invalid="<%= authorInvalid ? 'true' : 'false' %>"
+                aria-describedby="author-help<%= authorInvalid ? ' author-error' : '' %>"
+                required>
+              <p class="field-help" id="author-help">This name will appear with your message.</p>
+              <% if (authorInvalid) { %>
+                <p class="field-error" id="author-error">Enter an author name up to 100 characters long.</p>
+              <% } %>
+            </div>
+
+            <div class="form-field message-field">
+              <div class="field-heading">
+                <label for="messageText">Message <span class="required-mark" aria-hidden="true">*</span></label>
+                <span class="field-limit">5,000 character limit</span>
+              </div>
+              <textarea
+                class="form-control message-control<%= messageInvalid ? ' is-invalid' : '' %>"
+                id="messageText"
+                name="messageText"
+                rows="8"
+                maxlength="5000"
+                placeholder="What’s on your mind?"
+                aria-required="true"
+                aria-invalid="<%= messageInvalid ? 'true' : 'false' %>"
+                aria-describedby="message-help<%= messageInvalid ? ' message-error' : '' %>"
+                required><%= messageValue %></textarea>
+              <div class="message-meta">
+                <p class="field-help" id="message-help">Write a few words or a longer note, up to 5,000 characters.</p>
+                <span class="character-count" id="message-character-count" aria-hidden="true"><%= messageValue.length.toLocaleString() %> / 5,000</span>
+              </div>
+              <span class="visually-hidden" id="message-counter-announcement" role="status" aria-live="polite" aria-atomic="true"></span>
+              <% if (messageInvalid) { %>
+                <p class="field-error" id="message-error">Enter a message up to 5,000 characters long.</p>
+              <% } %>
+            </div>
+
+            <div class="form-actions">
+              <button class="new-message-button submit-button" type="submit">
+                <span>Post message</span>
+                <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                  <path d="M4 10h12m-5-5 5 5-5 5" />
+                </svg>
+              </button>
+              <a class="cancel-link" href="/">Back to the message board</a>
+            </div>
+          </form>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <span>Small notes, good company.</span>
+        <span>Made for the moments in between.</span>
+      </footer>
     </div>
-    <div>
-        <label for="messageText">MESSAGE</label>
-        <textarea id="messageText" name="messageText" maxlength="5000" required><%= messageText || '' %></textarea>
-    </div>
-    <div>
-        <button class="submit" type="submit">Post Message</button>
-    </div>
- </form>
+  </body>
+</html>

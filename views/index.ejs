@@ -1,21 +1,89 @@
-<html>
+<!doctype html>
+<html lang="en">
   <head>
-    <title>Homepage</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="A thoughtful little corner of the internet for sharing messages.">
+    <meta name="color-scheme" content="light dark">
+    <title>Mini Message Board</title>
+    <%- include("partials/theme-init") %>
+    <link rel="stylesheet" href="/assets/css/home.css">
+    <script src="/assets/js/home-theme.js" defer></script>
   </head>
   <body>
-    <h1>Mini Message Board</h1>
-    <div><%- include('navbar', {links: links}) %></div>
-    <ul>
-      <% for (let i = 0; i < messages.length; i++) { %>
-        <li>
-            <p><%=messages[i].text%></p>
-            <p><%=messages[i].user%></p>
-            <p><%=messages[i].added%></p>
-            <a href="/message/<%= encodeURIComponent(messages[i].id) %>">
-              <span>Open message</span>
-            </a>
-        </li>
-      <% } %>
-    </ul>
+    <div class="page-shell">
+      <%- include("partials/site-header", { activePage: "home" }) %>
+
+      <main>
+        <section class="intro" aria-labelledby="page-title">
+          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>A little space to share</p>
+          <h1 id="page-title">A place for<br class="desktop-break"> your thoughts.</h1>
+          <p class="intro-copy">Good conversations start with a few honest words. Leave a note, share an idea, or simply say hello.</p>
+          <a class="intro-link" href="/new">Add your voice <span aria-hidden="true">↗</span></a>
+        </section>
+
+        <section class="feed" aria-labelledby="feed-title">
+          <div class="feed-heading">
+            <div>
+              <p class="section-kicker">THE COMMUNITY BOARD</p>
+              <h2 id="feed-title">Latest messages</h2>
+            </div>
+            <span class="message-count"><%= messages.length %> <%= messages.length === 1 ? "message" : "messages" %></span>
+          </div>
+
+          <% if (messages.length === 0) { %>
+            <div class="empty-state">
+              <span class="empty-icon" aria-hidden="true">
+                <svg viewBox="0 0 48 48" focusable="false">
+                  <path d="M12 10h24a4 4 0 0 1 4 4v15a4 4 0 0 1-4 4h-9l-9 6v-6h-6a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4Z" />
+                  <path d="M17 21h14M17 27h9" />
+                </svg>
+              </span>
+              <h3>It’s quiet here for now.</h3>
+              <p>Every good conversation starts somewhere. Leave the first message and get things going.</p>
+              <a class="new-message-button" href="/new">
+                <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                  <path d="M10 4v12M4 10h12" />
+                </svg>
+                <span>Write the first message</span>
+              </a>
+            </div>
+          <% } else { %>
+            <ol class="message-list" aria-label="Messages, newest first">
+              <% for (let i = 0; i < messages.length; i++) { %>
+                <% const publishedAt = new Date(messages[i].added); %>
+                <li class="message-card">
+                  <article>
+                    <header class="message-header">
+                      <span class="author-avatar" aria-hidden="true"><%= messages[i].user.slice(0, 1).toUpperCase() %></span>
+                      <div class="message-byline">
+                        <h3 class="author-name"><%= messages[i].user %></h3>
+                        <time class="message-time" datetime="<%= publishedAt.toISOString() %>">
+                          <%= new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(publishedAt) %>
+                        </time>
+                      </div>
+                    </header>
+                    <p class="message-content"><%= messages[i].text %></p>
+                    <footer class="message-footer">
+                      <a class="detail-link" href="/message/<%= encodeURIComponent(messages[i].id) %>" aria-label="Read message from <%= messages[i].user %>">
+                        <span>Read message</span>
+                        <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                          <path d="M4 10h12m-5-5 5 5-5 5" />
+                        </svg>
+                      </a>
+                    </footer>
+                  </article>
+                </li>
+              <% } %>
+            </ol>
+          <% } %>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <span>Small notes, good company.</span>
+        <span>Made for the moments in between.</span>
+      </footer>
+    </div>
   </body>
 </html>

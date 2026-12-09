@@ -1,5 +1,80 @@
-<article>
-  <p><%= message.text %></p>
-  <p><%= message.user %></p>
-  <p><%= message.added %></p>
-</article>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Read a message shared on the Mini Message Board.">
+    <meta name="color-scheme" content="light dark">
+    <title>Message from <%= message.user %> · Mini Message Board</title>
+    <%- include("partials/theme-init") %>
+    <link rel="stylesheet" href="/assets/css/home.css">
+    <link rel="stylesheet" href="/assets/css/message-detail.css">
+    <script src="/assets/js/home-theme.js" defer></script>
+    <script src="/assets/js/message-delete.js" defer></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <%- include("partials/site-header", { activePage: "message" }) %>
+
+      <main class="detail-main">
+        <nav class="detail-breadcrumb" aria-label="Breadcrumb">
+          <a href="/">
+            <span aria-hidden="true">←</span>
+            <span>All messages</span>
+          </a>
+        </nav>
+
+        <% const publishedAt = new Date(message.added); %>
+        <article class="detail-card" aria-labelledby="message-author">
+          <header class="detail-header">
+            <p class="detail-kicker">A message from</p>
+            <h1 id="message-author"><%= message.user %></h1>
+            <time class="detail-time" datetime="<%= publishedAt.toISOString() %>">
+              <%= new Intl.DateTimeFormat(undefined, { dateStyle: "long", timeStyle: "short" }).format(publishedAt) %>
+            </time>
+          </header>
+
+          <div class="detail-content"><%= message.text %></div>
+        </article>
+
+        <section class="delete-section" aria-label="Message administration">
+          <p>If this message needs to be removed, an administrator can delete it.</p>
+          <button class="delete-message-button" id="open-delete-dialog" type="button" aria-haspopup="dialog">
+            Delete message
+          </button>
+        </section>
+
+        <dialog class="delete-dialog" id="delete-dialog" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+          <form class="delete-form" method="post" action="/message/<%= encodeURIComponent(message.id) %>/delete">
+            <h2 id="delete-dialog-title">Delete this message?</h2>
+            <p id="delete-dialog-description">This action is permanent. Enter the administrator password to confirm deletion.</p>
+
+            <label for="admin-password">Administrator password</label>
+            <input
+              id="admin-password"
+              name="adminPassword"
+              type="password"
+              autocomplete="off"
+              required
+            >
+            <p class="delete-error" id="delete-error" role="alert" hidden></p>
+
+            <div class="delete-dialog-actions">
+              <button class="delete-cancel-button" id="cancel-delete" type="button">Cancel</button>
+              <button class="delete-confirm-button" id="confirm-delete" type="submit">Confirm deletion</button>
+            </div>
+          </form>
+        </dialog>
+
+        <div class="detail-return">
+          <a href="/" class="detail-return-link">Back to all messages</a>
+        </div>
+      </main>
+
+      <footer class="site-footer">
+        <span>Small notes, good company.</span>
+        <span>Made for the moments in between.</span>
+      </footer>
+    </div>
+  </body>
+</html>

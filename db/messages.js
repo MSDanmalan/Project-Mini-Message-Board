@@ -38,6 +38,16 @@ function createMessageStore(pool) {
       );
       return toMessage(result.rows[0]);
     },
+
+    async deleteMessageById(id) {
+      const result = await pool.query(
+        `DELETE FROM public.messages
+         WHERE id = $1
+         RETURNING id`,
+        [id],
+      );
+      return result.rows.length > 0;
+    },
   };
 }
 

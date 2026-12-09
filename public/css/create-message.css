@@ -1,0 +1,260 @@
+.create-page {
+  width: min(100%, 790px);
+  margin-inline: auto;
+  padding: 54px 0 78px;
+  --field-danger: #a13c32;
+}
+
+:root[data-theme="dark"] .create-page {
+  --field-danger: #f09a8e;
+}
+
+.create-intro {
+  margin-bottom: 27px;
+}
+
+.create-intro h1 {
+  margin: 15px 0 12px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(2.65rem, 6vw, 4.15rem);
+  font-weight: 400;
+  letter-spacing: -0.06em;
+  line-height: 1.02;
+}
+
+.create-intro > p:last-child {
+  max-width: 540px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+.create-card {
+  padding: 32px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.validation-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin-bottom: 25px;
+  padding: 13px 15px;
+  border: 1px solid color-mix(in srgb, var(--field-danger) 35%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--field-danger) 8%, var(--surface));
+  color: var(--field-danger);
+}
+
+.validation-summary svg {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  margin-top: 1px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.validation-summary p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.form-field + .form-field {
+  margin-top: 25px;
+}
+
+.field-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 9px;
+}
+
+.field-heading label {
+  color: var(--ink);
+  font-size: 0.92rem;
+  font-weight: 680;
+}
+
+.required-mark {
+  color: var(--accent);
+}
+
+.field-limit {
+  color: var(--muted);
+  font-size: 0.76rem;
+  text-align: right;
+}
+
+.form-control {
+  width: 100%;
+  min-height: 50px;
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--page);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.94rem;
+  line-height: 1.6;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.form-control::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+}
+
+.form-control:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.form-control.is-invalid {
+  border-color: var(--field-danger);
+}
+
+.form-control.is-invalid:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--field-danger) 18%, transparent);
+}
+
+.message-control {
+  min-height: 220px;
+  resize: vertical;
+}
+
+.field-help {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.field-error {
+  margin: 7px 0 0;
+  color: var(--field-danger);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.message-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.message-meta .field-help {
+  max-width: 500px;
+}
+
+.character-count {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-top: 29px;
+  padding-top: 23px;
+  border-top: 1px solid var(--line);
+}
+
+.submit-button {
+  min-height: 47px;
+  padding-inline: 17px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.cancel-link {
+  color: var(--muted);
+  font-size: 0.87rem;
+  font-weight: 580;
+  text-decoration: none;
+}
+
+.cancel-link:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .create-page {
+    padding: 45px 0 62px;
+  }
+
+  .create-card {
+    padding: 26px 22px;
+  }
+}
+
+@media (max-width: 480px) {
+  .create-page {
+    padding-top: 38px;
+  }
+
+  .create-intro {
+    margin-bottom: 21px;
+  }
+
+  .create-intro h1 {
+    font-size: clamp(2.55rem, 13vw, 3.5rem);
+  }
+
+  .create-card {
+    padding: 22px 18px;
+    border-radius: 16px;
+  }
+
+  .field-heading {
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .field-limit {
+    max-width: 46%;
+  }
+
+  .message-meta {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .character-count {
+    align-self: flex-end;
+  }
+
+  .form-actions {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 17px;
+  }
+
+  .submit-button {
+    width: 100%;
+  }
+
+  .cancel-link {
+    align-self: center;
+  }
+}

@@ -21,6 +21,7 @@ details to these environment variables:
 - `PGSSLROOTCERT`: path to a trusted CA certificate or suitable system CA bundle.
 - `PGCONNECT_TIMEOUT_MS` (optional): connection timeout in milliseconds; defaults to `5000`.
 - `PGQUERY_TIMEOUT_MS` (optional): query and server statement timeout in milliseconds; defaults to `15000`.
+- `MESSAGE_DELETE_PASSWORD` (optional): admin password required by the message deletion endpoint. Deletion is disabled when this value is absent or empty.
 
 `PGPORT` must be an integer from 1 to 65535. Timeout values must be positive
 integers up to 120000 milliseconds.
@@ -37,7 +38,9 @@ set -a
 set +a
 ```
 
-Keep `.env` and credentials out of source control.
+Keep `.env` and credentials out of source control. Configure a strong
+`MESSAGE_DELETE_PASSWORD` in the environment to enable message deletion. If it
+is unset or empty, deletion remains disabled.
 
 Apply the schema to the selected Neon database after configuring the database
 variables and before starting the application:

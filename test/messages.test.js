@@ -1,5 +1,7 @@
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const test = require("node:test");
+const vm = require("node:vm");
 const { EventEmitter } = require("node:events");
 const ejs = require("ejs");
 const path = require("node:path");
@@ -108,6 +110,29 @@ test("message store parameterizes lookup by stable ID", async () => {
   assert.match(query.sql, /WHERE id = \$1/);
   assert.deepEqual(query.values, ["42"]);
   assert.equal(message.user, "Ada");
+});
+
+test("message store parameterizes deletion and reports whether a row was deleted", async (t) => {
+  let query;
+  let returnedRows = [{ id: "42" }];
+  const store = createMessageStore({
+    async query(sql, values) {
+      query = { sql, values };
+      return { rows: returnedRows };
+    },
+  });
+
+  assert.equal(await store.deleteMessageById("42"), true);
+  assert.match(query.sql, /DELETE FROM public\.messages/);
+  assert.match(query.sql, /WHERE id = \$1/);
+  assert.match(query.sql, /RETURNING id/);
+  assert.deepEqual(query.values, ["42"]);
+
+  await t.test("reports a missing row", async () => {
+    returnedRows = [];
+    assert.equal(await store.deleteMessageById("99"), false);
+    assert.deepEqual(query.values, ["99"]);
+  });
 });
 
 test("home route renders persisted messages", async () => {
@@ -263,6 +288,99 @@ test("detail route returns 404 for invalid and missing IDs", async (t) => {
   });
 });
 
+test("delete endpoint is POST-only and deletes with the configured admin password", async () => {
+  let deletedId;
+  const router = createMessageRouter({
+    async deleteMessageById(id) { deletedId = id; return true; },
+  }, "correct horse battery staple");
+  const route = router.stack.find((layer) => layer.route?.path === "/:messageId/delete");
+
+  assert.ok(route);
+  assert.equal(route.route.methods.post, true);
+  assert.equal(route.route.methods.get, undefined);
+
+  const response = makeResponse();
+  await findHandler(router, "post", "/:messageId/delete")(
+    { params: { messageId: "42" }, body: { adminPassword: "correct horse battery staple" } },
+    response,
+    assert.fail,
+  );
+
+  assert.equal(deletedId, "42");
+  assert.equal(response.redirectedTo, "/");
+});
+
+test("delete endpoint rejects missing or incorrect passwords without reading the query", async (t) => {
+  let deleteCount = 0;
+  const router = createMessageRouter({
+    async deleteMessageById() { deleteCount += 1; return true; },
+  }, "configured secret");
+  const remove = findHandler(router, "post", "/:messageId/delete");
+
+  for (const [name, request] of [
+    ["missing password", { body: {}, query: { adminPassword: "configured secret" } }],
+    ["incorrect password", { body: { adminPassword: "wrong" } }],
+  ]) {
+    await t.test(name, async () => {
+      const response = makeResponse();
+      await remove({ ...request, params: { messageId: "42" } }, response, assert.fail);
+      assert.equal(response.statusCode, 403);
+      assert.equal(response.body, "Admin password is missing or incorrect.");
+      assert.equal(deleteCount, 0);
+    });
+  }
+});
+
+test("delete endpoint is disabled when no admin password is configured", async () => {
+  let deleteCount = 0;
+  const router = createMessageRouter({
+    async deleteMessageById() { deleteCount += 1; return true; },
+  }, "");
+  const response = makeResponse();
+
+  await findHandler(router, "post", "/:messageId/delete")(
+    { params: { messageId: "42" }, body: { adminPassword: "anything" } },
+    response,
+    assert.fail,
+  );
+
+  assert.equal(response.statusCode, 503);
+  assert.equal(response.body, "Message deletion is not configured.");
+  assert.equal(deleteCount, 0);
+  assert.match(fs.readFileSync(path.join(__dirname, "../.env.example"), "utf8"), /^MESSAGE_DELETE_PASSWORD=$/m);
+});
+
+test("delete endpoint rejects invalid IDs and returns 404 for missing messages", async (t) => {
+  let deletionCount = 0;
+  const router = createMessageRouter({
+    async deleteMessageById() { deletionCount += 1; return false; },
+  }, "configured secret");
+  const remove = findHandler(router, "post", "/:messageId/delete");
+
+  await t.test("invalid ID", async () => {
+    const response = makeResponse();
+    await remove(
+      { params: { messageId: "999999999999999999999" }, body: { adminPassword: "configured secret" } },
+      response,
+      assert.fail,
+    );
+    assert.equal(response.statusCode, 404);
+    assert.equal(deletionCount, 0);
+  });
+
+  await t.test("missing message", async () => {
+    const response = makeResponse();
+    await remove(
+      { params: { messageId: "99" }, body: { adminPassword: "configured secret" } },
+      response,
+      assert.fail,
+    );
+    assert.equal(response.statusCode, 404);
+    assert.equal(response.body, "Message not found.");
+    assert.equal(deletionCount, 1);
+  });
+});
+
 test("database errors are passed to Express error handling", async () => {
   const databaseError = new Error("database unavailable");
   const router = createIndexRouter({
@@ -279,19 +397,156 @@ test("database errors are passed to Express error handling", async () => {
   assert.equal(response.rendered, undefined);
 });
 
-test("EJS templates render ID-based detail links and a single message", async () => {
+test("homepage EJS renders message links and the empty state", async () => {
   const message = { id: "42", user: "Ada", text: "Hello", added: rows[0].created_at };
   const indexHtml = await ejs.renderFile(path.join(__dirname, "../views/index.ejs"), {
     messages: [message],
     links: [{ href: "/", text: "Home" }],
   });
+  const emptyIndexHtml = await ejs.renderFile(path.join(__dirname, "../views/index.ejs"), {
+    messages: [],
+    links: [],
+  });
+  assert.match(indexHtml, /href="\/message\/42"/);
+  assert.match(emptyIndexHtml, /It’s quiet here for now\./);
+  assert.match(emptyIndexHtml, /href="\/new"/);
+});
+
+test("message detail page reuses the theme system and preserves escaped paragraphs", async () => {
+  const message = {
+    id: "42",
+    user: "Ada <script>alert(1)</script>",
+    text: "First paragraph.\n\nSecond paragraph with <script>alert(1)</script>.",
+    added: rows[0].created_at,
+  };
   const detailHtml = await ejs.renderFile(path.join(__dirname, "../views/messageDetails.ejs"), {
     message,
   });
 
-  assert.match(indexHtml, /href="\/message\/42"/);
-  assert.match(detailHtml, /Hello/);
-  assert.match(detailHtml, /Ada/);
+  assert.match(detailHtml, /mini-message-board-theme/);
+  assert.match(detailHtml, /prefers-color-scheme/);
+  assert.match(detailHtml, /home-theme\.js/);
+  assert.match(detailHtml, /message-delete\.js/);
+  assert.match(detailHtml, /href="\/"/);
+  assert.match(detailHtml, /<time class="detail-time" datetime="2026-12-01T12:00:00.000Z">/);
+  assert.match(detailHtml, /class="detail-content"/);
+  assert.match(detailHtml, /<dialog class="delete-dialog"/);
+  assert.match(detailHtml, /method="post" action="\/message\/42\/delete"/);
+  assert.match(detailHtml, /name="adminPassword"[\s\S]*?type="password"/);
+  assert.match(detailHtml, /for="admin-password">Administrator password/);
+  assert.match(detailHtml, /id="cancel-delete" type="button">Cancel/);
+  assert.match(detailHtml, /Confirm deletion/);
+  assert.match(detailHtml, /First paragraph\.\n\nSecond paragraph with &lt;script&gt;alert\(1\)&lt;\/script&gt;\./);
+  assert.match(detailHtml, /Ada &lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.doesNotMatch(detailHtml, /<script>alert\(1\)<\/script>/);
+
+  const detailCss = fs.readFileSync(path.join(__dirname, "../public/css/message-detail.css"), "utf8");
+  assert.match(detailCss, /white-space:\s*pre-wrap/);
+  assert.match(detailCss, /overflow-wrap:\s*anywhere/);
+  assert.match(detailCss, /\.delete-message-button/);
+  assert.match(detailCss, /:root\[data-theme="dark"\]/);
+
+  const deleteScript = fs.readFileSync(path.join(__dirname, "../public/js/message-delete.js"), "utf8");
+  assert.match(deleteScript, /dialog\.showModal\(\)/);
+  assert.match(deleteScript, /dialog\.addEventListener\("close", \(\) => \{\s*passwordInput\.value = "";\s*openButton\.focus\(\);\s*\}\)/);
+  assert.match(deleteScript, /method: "POST"/);
+  assert.doesNotMatch(deleteScript, /localStorage|sessionStorage|document\.cookie/);
+});
+
+test("delete dialog clears its password on Cancel and Escape and restores focus", async () => {
+  const listeners = new Map();
+  const createElement = () => ({
+    value: "",
+    focusCount: 0,
+    addEventListener(event, callback) { listeners.set(`${this.id || "dialog"}:${event}`, callback); },
+    focus() { this.focusCount += 1; },
+  });
+  const openButton = createElement();
+  openButton.id = "open-delete-dialog";
+  const form = createElement();
+  form.id = "delete-form";
+  const dialog = createElement();
+  dialog.id = "delete-dialog";
+  dialog.querySelector = () => form;
+  dialog.showModal = () => { dialog.open = true; };
+  dialog.close = () => {
+    dialog.open = false;
+    listeners.get("delete-dialog:close")();
+  };
+  dialog.pressEscape = () => {
+    const cancelEvent = { defaultPrevented: false };
+    listeners.get("delete-dialog:cancel")?.(cancelEvent);
+    if (!cancelEvent.defaultPrevented) dialog.close();
+  };
+  const passwordInput = createElement();
+  const cancelButton = createElement();
+  cancelButton.id = "cancel-delete";
+  const confirmButton = createElement();
+  const errorMessage = createElement();
+  const elements = new Map([
+    ["open-delete-dialog", openButton],
+    ["delete-dialog", dialog],
+    ["admin-password", passwordInput],
+    ["cancel-delete", cancelButton],
+    ["confirm-delete", confirmButton],
+    ["delete-error", errorMessage],
+  ]);
+  const deleteScript = fs.readFileSync(path.join(__dirname, "../public/js/message-delete.js"), "utf8");
+  const submittedBodies = [];
+
+  vm.runInNewContext(deleteScript, {
+    document: { getElementById(id) { return elements.get(id); } },
+    window: { location: { assign() {} } },
+    URLSearchParams,
+    FormData: class {
+      constructor() { this.entries = [["adminPassword", passwordInput.value]]; }
+      [Symbol.iterator]() { return this.entries[Symbol.iterator](); }
+    },
+    fetch(_url, options) {
+      assert.equal(passwordInput.value, "submitted password");
+      submittedBodies.push(options.body.toString());
+      return Promise.resolve({ redirected: false, status: 403 });
+    },
+  });
+
+  listeners.get("open-delete-dialog:click")();
+  passwordInput.value = "entered before cancel";
+  listeners.get("cancel-delete:click")();
+  assert.equal(dialog.open, false);
+  assert.equal(passwordInput.value, "");
+  assert.equal(openButton.focusCount, 1);
+
+  listeners.get("open-delete-dialog:click")();
+  passwordInput.value = "entered before Escape";
+  dialog.pressEscape();
+  assert.equal(dialog.open, false);
+  assert.equal(passwordInput.value, "");
+  assert.equal(openButton.focusCount, 2);
+
+  listeners.get("open-delete-dialog:click")();
+  passwordInput.value = "submitted password";
+  await listeners.get("delete-form:submit")({ preventDefault() {} });
+  assert.deepEqual(submittedBodies, ["adminPassword=submitted+password"]);
+  assert.equal(passwordInput.value, "");
+  assert.equal(errorMessage.textContent, "The administrator password is missing or incorrect. Please try again.");
+});
+
+test("create message page reuses theme navigation and escapes retained input", async () => {
+  const formHtml = await ejs.renderFile(path.join(__dirname, "../views/form.ejs"), {
+    error: "Please check your message.",
+    messageUser: "<img src=x onerror=alert(1)>",
+    messageText: "A retained draft",
+  });
+
+  assert.match(formHtml, /Switch to dark theme/);
+  assert.match(formHtml, /home-theme\.js/);
+  assert.match(formHtml, /href="\/new" aria-current="page"/);
+  assert.match(formHtml, /name="messageUser"/);
+  assert.match(formHtml, /name="messageText"/);
+  assert.match(formHtml, /maxlength="5000"/);
+  assert.match(formHtml, /message-counter\.js/);
+  assert.match(formHtml, /&lt;img src=x onerror=alert\(1\)&gt;/);
+  assert.doesNotMatch(formHtml, /<img src=x onerror=alert\(1\)>/);
 });
 
 function databaseEnvironment(overrides = {}) {
